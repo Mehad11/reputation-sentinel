@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reputation Sentinel — Aurora Health Systems</title>
+<meta name="description" content="AI-assisted brand reputation monitoring prototype. Demonstration data only.">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&display=swap');
+
+  :root{
+    --ink:#16212E; --paper:#F3F4F6; --hair:#DFE2E7; --signal:#24437A;
+    --pos:#3C7A5D; --neu:#8B8F98; --neg:#B23B3B;
+    --risk-hi:#B23B3B; --risk-med:#B5811C; --risk-lo:#3C7A5D;
+    --act-monitor:#5B6472; --act-engage:#24437A; --act-clarify:#8A5A1C; --act-escalate:#B23B3B;
+    --muted:#8B8F98; --text:#3A4048;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:'Inter',-apple-system,'Segoe UI',sans-serif;
+    background:var(--paper); color:var(--ink); min-height:100vh;
+  }
+  ::selection{background:#24437A22;}
+  a{color:inherit;}
+
+  header{
+    background:var(--ink); color:#fff; padding:14px 28px;
+    display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;
+  }
+  .brand{display:flex; align-items:center; gap:14px;}
+  .brand-name{font-family:'Source Serif 4',Georgia,serif; font-size:18px; font-weight:600; letter-spacing:.01em; line-height:1;}
+  .brand-sub{font-size:11px; color:#9AA4B2; margin-top:3px; letter-spacing:.02em;}
+  .header-right{display:flex; align-items:center; gap:16px; flex-wrap:wrap;}
+  .timestamp{font-family:'IBM Plex Mono',monospace; font-size:11px; color:#9AA4B2;}
+  .demo-badge{font-size:10.5px; font-weight:600; letter-spacing:.04em; padding:5px 10px; border:1px solid #3A4A61; border-radius:3px; color:#C7D2E0;}
+
+  .wrap{max-width:1360px; margin:0 auto; padding:24px 28px 60px;}
+
+  .kpi-row{display:flex; gap:14px; margin-bottom:14px; flex-wrap:wrap;}
+  .card{background:#fff; border:1px solid var(--hair); border-radius:6px; padding:16px 18px;}
+  .kpi{flex:1; min-width:230px;}
+  .kpi-label{font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin-bottom:12px;}
+
+  .pill{display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:600; letter-spacing:.02em; padding:3px 9px; border-radius:3px; white-space:nowrap; border:1px solid;}
+
+  .sent-donut-row{display:flex; align-items:center; gap:16px;}
+  .donut-legend{display:flex; flex-direction:column; gap:5px;}
+  .legend-item{display:flex; align-items:center; gap:6px; font-size:12.5px;}
+  .legend-dot{width:8px; height:8px; border-radius:2px; display:inline-block;}
+  .legend-label{color:#565D68;}
+  .legend-value{font-weight:700; margin-left:auto;}
+
+  .big-num{font-family:'Source Serif 4',Georgia,serif; font-size:40px; font-weight:600; color:var(--risk-hi);}
+  .big-num-row{display:flex; align-items:baseline; gap:10px;}
+  .big-num-sub{font-size:12px; color:var(--muted);}
+  .kpi-note{margin-top:10px; font-size:12px; color:#565D68; line-height:1.5;}
+
+  .topic-bar-row{display:flex; align-items:center; gap:8px; font-size:10.5px; color:#565D68; margin-bottom:6px;}
+  .topic-bar-name{width:118px; flex-shrink:0; text-align:right; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .topic-bar-track{flex:1; height:9px; background:#EEF0F3; border-radius:2px; overflow:hidden;}
+  .topic-bar-fill{height:100%; background:var(--signal); border-radius:2px;}
+
+  .trend-top{display:flex; align-items:baseline; gap:8px; margin-bottom:4px;}
+  .trend-score{font-family:'Source Serif 4',Georgia,serif; font-size:28px; font-weight:600;}
+  .trend-delta{display:flex; align-items:center; gap:2px; font-size:12px; font-weight:700;}
+
+  .gauge-card{background:#fff; border:1px solid var(--hair); border-radius:6px; padding:14px 20px; margin-bottom:18px; display:flex; align-items:center; gap:18px; flex-wrap:wrap;}
+  .gauge-label{font-size:10.5px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); width:190px; flex-shrink:0;}
+  .gauge-track{flex:1; min-width:180px; position:relative; height:8px; background:#E9EBEF; border-radius:4px;}
+  .gauge-gradient{position:absolute; inset:0; border-radius:4px; background:linear-gradient(90deg,#3C7A5D 0%,#B5811C 55%,#B23B3B 100%); opacity:.28;}
+  .gauge-marker{position:absolute; top:-4px; width:4px; height:16px; border-radius:2px; background:var(--ink);}
+  .gauge-value-row{display:flex; align-items:baseline; gap:6px; width:130px; justify-content:flex-end;}
+  .gauge-num{font-family:'IBM Plex Mono',monospace; font-size:16px; font-weight:600;}
+
+  .filter-bar{display:flex; align-items:center; gap:10px; margin-bottom:14px; flex-wrap:wrap;}
+  .search-box{display:flex; align-items:center; gap:7px; background:#fff; border:1px solid var(--hair); border-radius:4px; padding:7px 10px; flex:1 1 220px; max-width:320px;}
+  .search-box input{border:none; outline:none; font-size:12.5px; font-family:'Inter',sans-serif; width:100%; background:transparent;}
+  select{font-family:'Inter',sans-serif; font-size:12.5px; font-weight:500; padding:7px 10px; border-radius:4px; border:1px solid var(--hair); background:#fff; color:var(--ink); cursor:pointer; outline:none;}
+  select:focus, input:focus{outline:2px solid #24437A33; outline-offset:1px;}
+  .clear-btn{display:flex; align-items:center; gap:4px; font-size:12px; color:#565D68; background:none; border:none; cursor:pointer; font-family:'Inter',sans-serif;}
+  .filter-count{margin-left:auto; font-size:12px; color:var(--muted);}
+
+  .main-grid{display:flex; gap:18px; align-items:flex-start; flex-wrap:wrap;}
+
+  .list-panel{flex:1 1 560px; background:#fff; border:1px solid var(--hair); border-radius:6px; overflow:hidden; min-width:320px;}
+  .list-head{display:grid; grid-template-columns:1.6fr 2.6fr 1.1fr .9fr 1fr; padding:9px 16px; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--hair);}
+  .mention-row{display:grid; grid-template-columns:1.6fr 2.6fr 1.1fr .9fr 1fr; padding:12px 16px; border-bottom:1px solid var(--hair); cursor:pointer; align-items:center; gap:8px; border-left:3px solid transparent;}
+  .mention-row:hover{background:#F7F8FA;}
+  .mention-row.selected{background:#F0F3F8; border-left:3px solid var(--signal);}
+  .m-source{font-size:12.5px; font-weight:600;}
+  .m-meta{font-size:10.5px; color:var(--muted);}
+  .m-content{font-size:12px; color:#3A4048; line-height:1.4; overflow:hidden; text-overflow:ellipsis; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;}
+  .action-cell{display:flex; align-items:center; justify-content:space-between;}
+  .empty-state{padding:40px 20px; text-align:center; color:var(--muted); font-size:13px;}
+
+  .detail-panel{flex:0 0 420px; min-width:320px; background:#fff; border:1px solid var(--hair); border-radius:6px; padding:20px 22px; position:sticky; top:20px;}
+  .detail-empty{color:var(--muted); font-size:13px; text-align:center; padding:40px 0;}
+  .detail-source{font-size:13px; font-weight:700;}
+  .detail-meta{font-size:11px; color:var(--muted);}
+  .detail-pills{display:flex; gap:6px; margin:10px 0 14px; flex-wrap:wrap;}
+  .quote{font-size:13px; line-height:1.55; color:#252B33; background:#F7F8FA; border:1px solid var(--hair); border-radius:5px; padding:12px 14px; margin-bottom:16px; font-style:italic;}
+  .section{margin-bottom:14px;}
+  .section-title{display:flex; align-items:center; gap:6px; font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin-bottom:5px;}
+  .section-body{font-size:12.5px; line-height:1.55; color:var(--text);}
+
+  .draft-block{margin-top:18px; padding-top:16px; border-top:1px solid var(--hair);}
+  .draft-head{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px;}
+  .draft-title{font-size:10.5px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--muted);}
+  .gen-btn{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; background:var(--ink); color:#fff; border:none; border-radius:4px; padding:7px 12px; cursor:pointer; font-family:'Inter',sans-serif;}
+  .gen-btn:disabled{opacity:.7; cursor:default;}
+  .draft-result{background:#F0F3F8; border:1px solid #C7D2E0; border-radius:5px; padding:12px 14px; font-size:12.5px; line-height:1.55; color:#1C2A3E; position:relative;}
+  .copy-btn{display:flex; align-items:center; gap:4px; margin-top:10px; font-size:11px; font-weight:600; color:var(--signal); background:none; border:none; cursor:pointer; padding:0; font-family:'Inter',sans-serif;}
+  .draft-empty{border:1px dashed var(--hair); border-radius:5px; padding:16px 14px; font-size:12px; color:var(--muted); text-align:center;}
+
+  .footer{margin-top:30px; padding:14px 0; border-top:1px solid var(--hair); font-size:11px; color:#9CA1AA; text-align:center; line-height:1.6;}
+  .footer strong{font-weight:600; letter-spacing:.02em; color:#9CA1AA;}
+
+  svg.icon{display:inline-block; vertical-align:middle;}
+
+  @media (max-width:900px){
+    .detail-panel{position:static; flex:1 1 100%;}
+    .list-panel{flex:1 1 100%;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#9FB4D8" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 8.7 8 11 4.6-2.3 8-6 8-11V5l-8-3Z"/><path d="M12 8v5"/><circle cx="12" cy="16" r="0.6" fill="#9FB4D8"/></svg>
+    <div>
+      <div class="brand-name">Reputation Sentinel</div>
+      <div class="brand-sub">AI-assisted brand monitoring — Aurora Health Systems</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="timestamp">Live as of Aug 10, 2026 · 09:14 ET</div>
+    <div class="demo-badge">DEMONSTRATION DATA · FICTIONAL COMPANY</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="kpi-row">
+    <div class="card kpi">
+      <div class="kpi-label">Sentiment Distribution</div>
+      <div class="sent-donut-row">
+        <svg id="donut" width="74" height="74" viewBox="0 0 74 74"></svg>
+        <div class="donut-legend" id="donut-legend"></div>
+      </div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-label">High-Risk Mentions</div>
+      <div class="big-num-row">
+        <span class="big-num" id="high-risk-count"></span>
+        <span class="big-num-sub" id="high-risk-total"></span>
+      </div>
+      <div class="kpi-note">Require Escalate-level response within 24 hours per protocol.</div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-label">Most Common Topics</div>
+      <div id="topic-bars"></div>
+    </div>
+
+    <div class="card kpi">
+      <div class="kpi-label">Reputation Trend (14d)</div>
+      <div class="trend-top">
+        <span class="trend-score" id="trend-score"></span>
+        <span class="trend-delta" id="trend-delta"></span>
+      </div>
+      <svg id="trend-line" width="100%" height="40" viewBox="0 0 220 40" preserveAspectRatio="none"></svg>
+    </div>
+  </div>
+
+  <div class="gauge-card">
+    <div class="gauge-label">Composite Risk Index</div>
+    <div class="gauge-track">
+      <div class="gauge-gradient"></div>
+      <div class="gauge-marker" id="gauge-marker"></div>
+    </div>
+    <div class="gauge-value-row">
+      <span class="gauge-num" id="gauge-num"></span>
+      <span class="pill" id="gauge-band"></span>
+    </div>
+  </div>
+
+  <div class="filter-bar">
+    <div class="search-box">
+      <svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8B8F98" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
+      <input id="search-input" type="text" placeholder="Search mentions or authors">
+    </div>
+    <select id="filter-sentiment"><option value="">Sentiment</option></select>
+    <select id="filter-risk"><option value="">Risk</option></select>
+    <select id="filter-topic"><option value="">Topic</option></select>
+    <select id="filter-action"><option value="">Action</option></select>
+    <button class="clear-btn" id="clear-filters" style="display:none;">
+      <svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      Clear filters
+    </button>
+    <div class="filter-count" id="filter-count"></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="list-panel">
+      <div class="list-head"><span>Source</span><span>Mention</span><span>Sentiment</span><span>Risk</span><span>Action</span></div>
+      <div id="mention-list"></div>
+    </div>
+    <div class="detail-panel" id="detail-panel"></div>
+  </div>
+
+  <div class="footer">
+    All company names, individuals, and mentions in this prototype are entirely fictional and generated for demonstration purposes only. No real persons, companies, or events are represented.
+    <br><strong>AI-assisted prototype | Demonstration data only</strong>
+  </div>
+
+</div>
+
+<script>
+/* ---------------------------------- DATA ---------------------------------- */
+
+const MENTIONS = [
+  { id:1, source:"TechCrunch", type:"Trade Press", author:"Staff Report", date:"Aug 5, 2026", reach:"1.2M readers",
+    content:"Aurora Health Systems today announced a five-year partnership with Meridian Health Network to expand remote patient monitoring to 40 additional hospitals, citing a 23% reduction in readmissions in pilot programs.",
+    sentiment:"Positive", topic:"Partnership & Innovation", risk:"Low", action:"Monitor",
+    rationale:"Coverage comes from a credible trade outlet and uses favorable, outcome-based language (\"expand,\" \"23% reduction\"). Aurora is framed as a solution provider rather than a subject of scrutiny.",
+    implication:"Reinforces Aurora's credibility in clinical outcomes and offers a positive counter-narrative to ongoing product concerns elsewhere in this report.",
+    strategy:"Monitor for pickup by trade press and amplify through owned channels. No direct response required.",
+    suggested:"We're proud to expand our work with Meridian Health Network and the clinicians who make these outcomes possible. Read more about the program at aurorahealth.com/newsroom." },
+
+  { id:2, source:"X (Twitter)", type:"Social", author:"@thomas_hale", date:"Aug 9, 2026", reach:"4,200 reposts",
+    content:"My AuroraFit gave me a 'normal' glucose reading twice this week when my actual levels were dangerously high. This is a MEDICAL DEVICE. How is this still on the market?",
+    sentiment:"Negative", topic:"Product Reliability", risk:"High", action:"Escalate",
+    rationale:"High-reach post alleging a direct safety failure of a regulated medical device, using urgent language and gaining rapid amplification.",
+    implication:"Risk of a narrative that Aurora devices are unsafe; could attract media and regulatory attention and erode trust in the flagship product line.",
+    strategy:"Escalate immediately to Product Safety and Legal. Issue a holding statement within hours. Do not debate specifics publicly before internal review is complete.",
+    suggested:"Thank you for flagging this, Thomas. Patient safety is our top priority — we've sent you a direct message and opened a case with our clinical safety team today." },
+
+  { id:3, source:"Reddit", type:"Social", author:"u/wearable_wanderer", date:"Aug 8, 2026", reach:"212 upvotes",
+    content:"r/wearables — Anyone else's AuroraFit losing Bluetooth sync mid-day? Started after the last firmware update. Not dangerous, just annoying at this point.",
+    sentiment:"Negative", topic:"Product Reliability", risk:"Medium", action:"Engage",
+    rationale:"Describes a functional bug rather than a safety claim. Tone is mildly frustrated but factual, and engagement is moderate rather than viral.",
+    implication:"Left unaddressed, repeated technical complaints can compound into a broader reliability narrative, especially alongside the viral report above.",
+    strategy:"Engage directly with practical troubleshooting and flag the pattern to Engineering for firmware review.",
+    suggested:"Thanks for the detail — this matches reports we're tracking on the latest firmware. A fix is in testing now; in the meantime try re-pairing via Settings > Bluetooth. Happy to help further by DM." },
+
+  { id:4, source:"LinkedIn", type:"Owned / Executive", author:"Martin Voss, CEO", date:"Aug 7, 2026", reach:"18,900 impressions",
+    content:"Proud to launch the Aurora Horizons Scholarship, funding STEM education for 200 students in underserved communities this year. Healthcare innovation starts with investing in the next generation.",
+    sentiment:"Positive", topic:"Corporate Responsibility", risk:"Low", action:"Monitor",
+    rationale:"Original, owned-channel content from the CEO with clear positive framing aligned to CSR strategy. Low ambiguity in classification.",
+    implication:"Strengthens employer brand and community goodwill; modest reputational upside if picked up by press.",
+    strategy:"Monitor engagement and consider pitching to education and CSR trade outlets.",
+    suggested:"Thank you for the support — applications for the next scholarship cohort open in January. Tag someone who should apply." },
+
+  { id:5, source:"Bloomberg", type:"National Press", author:"Dana Whitfield", date:"Aug 9, 2026", reach:"890K readers",
+    content:"The FDA is reviewing post-market surveillance data for Aurora Health Systems' AuroraFit glucose sensor following an uptick in adverse event reports, the agency confirmed Tuesday. Aurora did not respond to a request for comment.",
+    sentiment:"Neutral", topic:"Regulatory & Compliance", risk:"Medium", action:"Clarify",
+    rationale:"Factual regulatory reporting in neutral language, but the line \"did not respond to a request for comment\" signals a communications gap that needs correction.",
+    implication:"Silence in a regulatory story can read as evasiveness; the risk compounds if left unaddressed before the next news cycle.",
+    strategy:"Clarify promptly with an on-record statement to the reporter and prepare a public FAQ on the review process.",
+    suggested:"Aurora Health Systems is fully cooperating with the FDA's routine post-market surveillance process and takes all adverse event reports seriously. We will share updates as the review progresses." },
+
+  { id:6, source:"Trustpilot", type:"Review Site", author:"Angela R.", date:"Aug 6, 2026", reach:"1 star · 47 helpful votes",
+    content:"Been on hold for 47 minutes trying to dispute a billing error. Third time this month. Get better staffing.",
+    sentiment:"Negative", topic:"Customer Service", risk:"Medium", action:"Engage",
+    rationale:"Individual service complaint with specific, verifiable detail (hold time, repeat contact). No safety or brand-wide implication, but reflects real operational strain.",
+    implication:"Low risk individually, but signals a support capacity issue that could scale into broader dissatisfaction if unaddressed.",
+    strategy:"Engage with a direct, empathetic response and route to Support leadership for root-cause review.",
+    suggested:"Angela, this isn't the experience we want for you, and we're sorry. We've escalated your case directly to our billing team — you'll hear from a specialist within 24 hours." },
+
+  { id:7, source:"Instagram", type:"Social / Sponsored", author:"@fitwithjoana", date:"Aug 4, 2026", reach:"62,000 followers",
+    content:"Been wearing the new AuroraFit Slim for two weeks and the battery genuinely lasts 6 days. Design upgrade is chef's kiss. #ad #AuroraPartner",
+    sentiment:"Positive", topic:"Product Launch", risk:"Low", action:"Monitor",
+    rationale:"Disclosed, sponsored review from a partnered creator. Clearly positive sentiment on design and battery life with low ambiguity.",
+    implication:"Reinforces positive product perception among the target demographic and supports launch momentum.",
+    strategy:"Monitor performance and consider resharing on owned social channels.",
+    suggested:"Thank you, Joana. So glad the battery life is making a real difference in your day-to-day." },
+
+  { id:8, source:"Glassdoor", type:"Review Site", author:"Current Employee · Support", date:"Aug 3, 2026", reach:"2 stars",
+    content:"Support team is understaffed since the reorg. Call volume up 40%, headcount down. Good mission, tough to sustain the pace.",
+    sentiment:"Negative", topic:"Workplace Culture", risk:"Medium", action:"Engage",
+    rationale:"Internal anonymous review citing specific operational metrics. Tone is constructive rather than hostile, but points to a structural issue.",
+    implication:"If unaddressed, could affect employer brand, retention, and — indirectly — the customer service experience noted above.",
+    strategy:"Engage via standard employer-review response protocol and share findings with People leadership.",
+    suggested:"We appreciate this feedback and take team capacity seriously. We're reviewing support staffing this quarter and welcome a direct conversation — please reach out to People Partners." },
+
+  { id:9, source:"WKRP-TV Action News", type:"Local Broadcast", author:"Lauren Diaz", date:"Aug 8, 2026", reach:"Regional broadcast",
+    content:"State regulators say they are reviewing how Aurora Health Systems shares user health data with third-party analytics firms. No violations have been found; the review is ongoing.",
+    sentiment:"Neutral", topic:"Data Privacy", risk:"Medium", action:"Clarify",
+    rationale:"Balanced local reporting that explicitly states no wrongdoing has been found, but the underlying topic — health data sharing — is inherently sensitive.",
+    implication:"Even neutral coverage of a privacy review can seed public concern; proactive transparency reduces the risk of escalation.",
+    strategy:"Clarify Aurora's data practices publicly with a plain-language explainer rather than waiting for the review's conclusion.",
+    suggested:"We welcome the state's review and are fully transparent about our data practices, outlined at aurorahealth.com/privacy. We do not sell user health data." },
+
+  { id:10, source:"Facebook", type:"Social", author:"Community thread · 340 comments", date:"Aug 2, 2026", reach:"340 comments",
+    content:"Members reacting to Aurora's subscription price increase from $9.99 to $13.99/month — mixed frustration, with some support citing new features.",
+    sentiment:"Negative", topic:"Pricing", risk:"Low", action:"Monitor",
+    rationale:"High comment volume but sentiment is mixed rather than uniformly negative. Pricing complaints are expected after an announced change.",
+    implication:"Manageable friction; unlikely to escalate unless paired with a service failure.",
+    strategy:"Monitor sentiment trend over the next two weeks. No individual response needed given the mixed, aggregate nature of the thread.",
+    suggested:"We understand pricing changes are never welcome. The update reflects new features including 24/7 clinician chat — full details at aurorahealth.com/pricing." },
+
+  { id:11, source:"MedTech Weekly", type:"Trade Press", author:"Sam Okafor", date:"Aug 1, 2026", reach:"44,000 subscribers",
+    content:"In a wide-ranging interview, Aurora's Chief Medical Officer Dr. Elena Cho outlines a roadmap for AI-assisted early detection, calling it \"the next frontier for preventive care.\"",
+    sentiment:"Positive", topic:"Executive Leadership", risk:"Low", action:"Monitor",
+    rationale:"Favorable trade-press profile positioning Aurora leadership as a thought leader, with positive framing throughout.",
+    implication:"Builds executive visibility and industry credibility ahead of upcoming product announcements.",
+    strategy:"Monitor for syndication and repurpose quotes for owned thought-leadership content.",
+    suggested:"Thank you to MedTech Weekly for the thoughtful conversation with Dr. Cho — the full interview is linked in our newsletter this week." },
+
+  { id:12, source:"X (Twitter)", type:"Media Inquiry", author:"Marcus Webb, The Verge", date:"Aug 9, 2026", reach:"Direct inquiry · 3pm ET deadline",
+    content:"Reaching out to Aurora Health Systems PR re: the pending class action over AuroraFit accuracy claims. Filing this afternoon — would appreciate comment by 3pm ET.",
+    sentiment:"Neutral", topic:"Regulatory & Compliance", risk:"High", action:"Escalate",
+    rationale:"Direct, time-sensitive inquiry from a national outlet regarding active litigation. Tone is neutral, but the stakes are high given the deadline and legal subject matter.",
+    implication:"A missed or mishandled response risks an unanswered, one-sided story reaching a large, tech-savvy audience.",
+    strategy:"Escalate immediately to Legal and executive communications. Prepare an approved holding statement before the deadline.",
+    suggested:"Thank you for reaching out, Marcus. Aurora Health Systems takes all accuracy concerns seriously; as this involves active litigation we're unable to comment on specifics, but can share our position on device safety by your deadline." },
+
+  { id:13, source:"Reddit", type:"Social", author:"u/budget_conscious_dad", date:"Jul 31, 2026", reach:"58 upvotes",
+    content:"r/personalfinance — Comparing wearable health subscriptions before I commit: Aurora is $13.99/mo, competitor X is $11, competitor Y is $15 but includes coaching. Anyone have real experience with Aurora's support?",
+    sentiment:"Neutral", topic:"Pricing", risk:"Low", action:"Monitor",
+    rationale:"Factual, comparison-shopping context rather than a complaint. Sentiment is informational and neutral.",
+    implication:"Low direct risk, but an opportunity to influence a purchase decision if Aurora engages helpfully.",
+    strategy:"Monitor; light-touch engagement is optional rather than required.",
+    suggested:"Happy to help compare — our plan includes 24/7 clinician chat and no long-term contract. Feel free to DM with questions." },
+
+  { id:14, source:"LinkedIn", type:"Partner", author:"Dr. Raymond Ibe, Meridian Health Network", date:"Jul 30, 2026", reach:"9,400 impressions",
+    content:"Six months into our Aurora remote monitoring partnership, we've seen a measurable drop in avoidable readmissions. Grateful for a partner that listens to clinicians.",
+    sentiment:"Positive", topic:"Corporate Responsibility", risk:"Low", action:"Monitor",
+    rationale:"Third-party validation from a credible clinical partner — strongly positive, specific, and outcome-based.",
+    implication:"High-value external endorsement that reinforces Aurora's clinical credibility, useful to counter safety-related narratives elsewhere in this report.",
+    strategy:"Monitor and amplify through owned and earned channels; strong candidate for a case study.",
+    suggested:"Thank you, Dr. Ibe — this partnership and the outcomes you're driving for patients are exactly why we do this work." },
+
+  { id:15, source:"X (Twitter)", type:"Social", author:"@keeps_it_real_kev", date:"Aug 10, 2026", reach:"11,800 reposts · rising",
+    content:"My mom's AuroraFit showed 'all normal' right before her ER visit last night. She's okay now but this device almost cost us everything. Tagging @FDArecalls @consumerreports — someone needs to look into this.",
+    sentiment:"Negative", topic:"Product Safety", risk:"High", action:"Escalate",
+    rationale:"Rapidly spreading personal safety narrative that directly tags regulators and consumer watchdogs, combining emotional weight with an explicit call for external investigation.",
+    implication:"The highest-severity mention in this report — risk of regulatory attention, media pickup, and lasting brand damage if not addressed same-day.",
+    strategy:"Escalate to the crisis response team immediately. Coordinate Legal, Clinical Safety, and executive sign-off before any public statement; reach out to the user privately in parallel.",
+    suggested:"We're very sorry to hear about your mother's experience and glad she's safe. We've sent a direct message and opened an urgent case with our clinical safety team — this is being treated as a priority." }
+];
+
+const TREND = [
+  {day:"Jul 28",score:68},{day:"Jul 29",score:70},{day:"Jul 30",score:74},{day:"Jul 31",score:73},
+  {day:"Aug 1",score:75},{day:"Aug 2",score:71},{day:"Aug 3",score:69},{day:"Aug 4",score:70},
+  {day:"Aug 5",score:72},{day:"Aug 6",score:67},{day:"Aug 7",score:65},{day:"Aug 8",score:58},
+  {day:"Aug 9",score:49},{day:"Aug 10",score:45}
+];
+
+const SENT_COLORS = { Positive:"#3C7A5D", Neutral:"#8B8F98", Negative:"#B23B3B" };
+const RISK_COLORS = { High:"#B23B3B", Medium:"#B5811C", Low:"#3C7A5D" };
+const ACTION_COLORS = { Monitor:"#5B6472", Engage:"#24437A", Clarify:"#8A5A1C", Escalate:"#B23B3B" };
+const INK = "#16212E", SIGNAL = "#24437A";
+
+const TOPICS = [...new Set(MENTIONS.map(m => m.topic))].sort();
+
+/* --------------------------------- ICONS --------------------------------- */
+const ICONS = {
+  chevron: `<svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#C2C6CD" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>`,
+  info: `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>`,
+  shield: `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5v6c0 5 3.4 8.7 8 11 4.6-2.3 8-6 8-11V5l-8-3Z"/><path d="M12 8v5"/><circle cx="12" cy="16" r="0.6" fill="currentColor"/></svg>`,
+  trendUp: `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 17 9 11 13 15 21 6"/><polyline points="14 6 21 6 21 13"/></svg>`,
+  sparkles: `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg>`,
+  copy: `<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>`,
+  check: `<svg class="icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>`,
+  x: `<svg class="icon" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>`
+};
+
+/* --------------------------------- STATE ---------------------------------- */
+let state = {
+  sentiment:"", risk:"", topic:"", action:"", query:"",
+  selectedId: 2, generated:{}, generating:false, copied:false
+};
+
+function pillHTML(text, color, filled){
+  const bg = filled ? color : color + "14";
+  const border = filled ? color : color + "40";
+  const fg = filled ? "#fff" : color;
+  return `<span class="pill" style="background:${bg};border-color:${border};color:${fg};">${text}</span>`;
+}
+
+/* ------------------------------ KPI RENDERING ------------------------------ */
+function renderDonut(){
+  const counts = {Positive:0, Neutral:0, Negative:0};
+  MENTIONS.forEach(m => counts[m.sentiment]++);
+  const total = MENTIONS.length;
+  const svg = document.getElementById('donut');
+  const r = 30, cx = 37, cy = 37, circumference = 2 * Math.PI * r;
+  let offset = 0;
+  let paths = "";
+  Object.entries(counts).forEach(([name, value]) => {
+    const len = (value/total) * circumference;
+    paths += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${SENT_COLORS[name]}" stroke-width="11"
+      stroke-dasharray="${len} ${circumference-len}" stroke-dashoffset="${-offset}"
+      transform="rotate(-90 ${cx} ${cy})" />`;
+    offset += len;
+  });
+  svg.innerHTML = paths;
+
+  const legend = document.getElementById('donut-legend');
+  legend.innerHTML = Object.entries(counts).map(([name,value]) => `
+    <div class="legend-item">
+      <span class="legend-dot" style="background:${SENT_COLORS[name]}"></span>
+      <span class="legend-label">${name}</span>
+      <span class="legend-value">${value}</span>
+    </div>`).join("");
+}
+
+function renderHighRisk(){
+  const count = MENTIONS.filter(m => m.risk === "High").length;
+  document.getElementById('high-risk-count').textContent = count;
+  document.getElementById('high-risk-total').textContent = `of ${MENTIONS.length} tracked mentions`;
+}
+
+function renderTopics(){
+  const counts = {};
+  MENTIONS.forEach(m => counts[m.topic] = (counts[m.topic]||0)+1);
+  const top = Object.entries(counts).map(([name,value])=>({name,value})).sort((a,b)=>b.value-a.value).slice(0,5);
+  const max = Math.max(...top.map(t=>t.value));
+  document.getElementById('topic-bars').innerHTML = top.map(t => `
+    <div class="topic-bar-row">
+      <span class="topic-bar-name">${t.name}</span>
+      <span class="topic-bar-track"><span class="topic-bar-fill" style="width:${(t.value/max)*100}%"></span></span>
+      <span style="width:14px;text-align:right;font-weight:600;color:#565D68;">${t.value}</span>
+    </div>`).join("");
+}
+
+function renderTrend(){
+  const current = TREND[TREND.length-1].score;
+  const weekAgo = TREND[TREND.length-7].score;
+  const delta = current - weekAgo;
+  const color = delta < 0 ? RISK_COLORS.High : SENT_COLORS.Positive;
+
+  document.getElementById('trend-score').textContent = current;
+  const deltaEl = document.getElementById('trend-delta');
+  deltaEl.style.color = color;
+  deltaEl.innerHTML = `${delta < 0 ? ICONS.chevron.replace('m9 18 6-6-6-6','m18 9-6 6-6-6').replace('#C2C6CD','currentColor') : ICONS.trendUp} ${Math.abs(delta)} pts / 7d`;
+
+  const svg = document.getElementById('trend-line');
+  const w = 220, h = 40, pad = 2;
+  const scores = TREND.map(t=>t.score);
+  const min = Math.min(...scores), max = Math.max(...scores);
+  const pts = TREND.map((t,i) => {
+    const x = pad + (i/(TREND.length-1)) * (w - pad*2);
+    const y = h - pad - ((t.score - min)/(max - min || 1)) * (h - pad*2);
+    return `${x},${y}`;
+  }).join(" ");
+  svg.innerHTML = `<polyline points="${pts}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+function renderGauge(){
+  const weights = {High:3, Medium:1.4, Low:0.4};
+  const riskIndex = Math.min(100, Math.round((MENTIONS.reduce((s,m)=>s+weights[m.risk],0) / (MENTIONS.length*3)) * 100));
+  const band = riskIndex >= 60 ? "Elevated" : riskIndex >= 30 ? "Moderate" : "Low";
+  const color = riskIndex >= 60 ? RISK_COLORS.High : riskIndex >= 30 ? RISK_COLORS.Medium : RISK_COLORS.Low;
+  document.getElementById('gauge-marker').style.left = `calc(${riskIndex}% - 2px)`;
+  document.getElementById('gauge-num').textContent = riskIndex;
+  const bandEl = document.getElementById('gauge-band');
+  bandEl.style.background = color; bandEl.style.borderColor = color; bandEl.style.color = "#fff";
+  bandEl.textContent = band;
+}
+
+/* ------------------------------ FILTER SETUP ------------------------------- */
+function populateSelect(id, options){
+  const el = document.getElementById(id);
+  options.forEach(o => {
+    const opt = document.createElement('option');
+    opt.value = o; opt.textContent = o;
+    el.appendChild(opt);
+  });
+}
+populateSelect('filter-sentiment', ["Positive","Neutral","Negative"]);
+populateSelect('filter-risk', ["High","Medium","Low"]);
+populateSelect('filter-topic', TOPICS);
+populateSelect('filter-action', ["Monitor","Engage","Clarify","Escalate"]);
+
+function getFiltered(){
+  const q = state.query.toLowerCase();
+  return MENTIONS.filter(m =>
+    (!state.sentiment || m.sentiment === state.sentiment) &&
+    (!state.risk || m.risk === state.risk) &&
+    (!state.topic || m.topic === state.topic) &&
+    (!state.action || m.action === state.action) &&
+    (!q || m.content.toLowerCase().includes(q) || m.author.toLowerCase().includes(q))
+  );
+}
+
+/* -------------------------------- LIST/DETAIL ------------------------------ */
+function renderList(){
+  const filtered = getFiltered();
+  const listEl = document.getElementById('mention-list');
+  document.getElementById('filter-count').textContent = `${filtered.length} of ${MENTIONS.length} mentions`;
+
+  const hasFilters = state.sentiment || state.risk || state.topic || state.action || state.query;
+  document.getElementById('clear-filters').style.display = hasFilters ? 'flex' : 'none';
+
+  if(filtered.length === 0){
+    listEl.innerHTML = `<div class="empty-state">No mentions match the current filters.</div>`;
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(m => `
+    <div class="mention-row ${m.id===state.selectedId?'selected':''}" data-id="${m.id}">
+      <div>
+        <div class="m-source">${m.source}</div>
+        <div class="m-meta">${m.author} · ${m.date}</div>
+      </div>
+      <div class="m-content">${m.content}</div>
+      ${pillHTML(m.sentiment, SENT_COLORS[m.sentiment], false)}
+      ${pillHTML(m.risk, RISK_COLORS[m.risk], m.risk==='High')}
+      <div class="action-cell">${pillHTML(m.action, ACTION_COLORS[m.action], false)}${ICONS.chevron}</div>
+    </div>
+  `).join("");
+
+  listEl.querySelectorAll('.mention-row').forEach(row => {
+    row.addEventListener('click', () => {
+      state.selectedId = parseInt(row.dataset.id, 10);
+      state.generating = false; state.copied = false;
+      renderList(); renderDetail();
+    });
+  });
+}
+
+function renderDetail(){
+  const panel = document.getElementById('detail-panel');
+  const m = MENTIONS.find(x => x.id === state.selectedId);
+  if(!m){
+    panel.innerHTML = `<div class="detail-empty">Select a mention to view AI analysis.</div>`;
+    return;
+  }
+
+  const draft = state.generated[m.id];
+
+  panel.innerHTML = `
+    <div class="detail-source">${m.source}</div>
+    <div class="detail-meta">${m.author} · ${m.date} · ${m.reach}</div>
+    <div class="detail-pills">
+      ${pillHTML(m.sentiment, SENT_COLORS[m.sentiment], false)}
+      ${pillHTML(m.risk + ' risk', RISK_COLORS[m.risk], m.risk==='High')}
+      ${pillHTML(m.action, ACTION_COLORS[m.action], false)}
+    </div>
+    <div class="quote">&ldquo;${m.content}&rdquo;</div>
+
+    <div class="section">
+      <div class="section-title">${ICONS.info} Why the AI classified it this way</div>
+      <div class="section-body">${m.rationale}</div>
+    </div>
+    <div class="section">
+      <div class="section-title">${ICONS.shield} Potential reputation implication</div>
+      <div class="section-body">${m.implication}</div>
+    </div>
+    <div class="section">
+      <div class="section-title">${ICONS.trendUp} Recommended communication response</div>
+      <div class="section-body">${m.strategy}</div>
+    </div>
+
+    <div class="draft-block">
+      <div class="draft-head">
+        <div class="draft-title">Draft Response</div>
+        <button class="gen-btn" id="gen-btn" ${state.generating?'disabled':''}>
+          ${ICONS.sparkles} ${state.generating ? 'Generating…' : 'Generate Response'}
+        </button>
+      </div>
+      <div id="draft-area">
+        ${draft ? `
+          <div class="draft-result">
+            ${draft}
+            <button class="copy-btn" id="copy-btn">
+              ${state.copied ? ICONS.check + ' Copied' : ICONS.copy + ' Copy to clipboard'}
+            </button>
+          </div>` : `
+          <div class="draft-empty">Click "Generate Response" for an AI-drafted reply based on this mention.</div>`
+        }
+      </div>
+    </div>
+  `;
+
+  document.getElementById('gen-btn').addEventListener('click', () => {
+    state.generating = true;
+    state.copied = false;
+    renderDetail();
+    setTimeout(() => {
+      state.generated[m.id] = m.suggested;
+      state.generating = false;
+      renderDetail();
+    }, 650);
+  });
+
+  const copyBtn = document.getElementById('copy-btn');
+  if(copyBtn){
+    copyBtn.addEventListener('click', () => {
+      const text = state.generated[m.id];
+      if(navigator.clipboard){ navigator.clipboard.writeText(text); }
+      state.copied = true;
+      renderDetail();
+    });
+  }
+}
+
+/* --------------------------------- EVENTS ---------------------------------- */
+document.getElementById('search-input').addEventListener('input', (e) => {
+  state.query = e.target.value; renderList();
+});
+document.getElementById('filter-sentiment').addEventListener('change', (e) => { state.sentiment = e.target.value; renderList(); });
+document.getElementById('filter-risk').addEventListener('change', (e) => { state.risk = e.target.value; renderList(); });
+document.getElementById('filter-topic').addEventListener('change', (e) => { state.topic = e.target.value; renderList(); });
+document.getElementById('filter-action').addEventListener('change', (e) => { state.action = e.target.value; renderList(); });
+document.getElementById('clear-filters').addEventListener('click', () => {
+  state.sentiment=""; state.risk=""; state.topic=""; state.action=""; state.query="";
+  document.getElementById('filter-sentiment').value = "";
+  document.getElementById('filter-risk').value = "";
+  document.getElementById('filter-topic').value = "";
+  document.getElementById('filter-action').value = "";
+  document.getElementById('search-input').value = "";
+  renderList();
+});
+
+/* --------------------------------- INIT ------------------------------------ */
+renderDonut();
+renderHighRisk();
+renderTopics();
+renderTrend();
+renderGauge();
+renderList();
+renderDetail();
+</script>
+
+</body>
+</html>
